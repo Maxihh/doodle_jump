@@ -36,12 +36,39 @@ export default function DoodleJump() {
     onScoreUpdate: (s: number) => setScore(s),
     onGameOver: (finalScore: number, lb: LeaderboardEntry[], coinsCollected: number) => {
       setScore(finalScore);
-      setLeaderboard(lb);
-      const stored = localStorage.getItem("doodlejump-highscore");
-      const hs = stored ? parseInt(stored, 10) : 0;
-      if (finalScore > hs) {
-        setHighScore(finalScore);
-        highScoreRef.current = finalScore;
+      // Submit score to server for cross-device persistence
+      const entry = lb[0];
+      if (entry) {
+        fetch("/api/scores", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(entry),
+        })
+          .then((res) => res.json())
+          .then((data: { highScore: number; leaderboard: LeaderboardEntry[] }) => {
+            setHighScore(data.highScore);
+            highScoreRef.current = data.highScore;
+            setLeaderboard(data.leaderboard);
+            localStorage.setItem("doodlejump-highscore", data.highScore.toString());
+            localStorage.setItem("doodlejump-leaderboard", JSON.stringify(data.leaderboard));
+          })
+          .catch(() => {
+            const stored = localStorage.getItem("doodlejump-highscore");
+            const hs = stored ? parseInt(stored, 10) : 0;
+            if (finalScore > hs) {
+              setHighScore(finalScore);
+              highScoreRef.current = finalScore;
+              localStorage.setItem("doodlejump-highscore", finalScore.toString());
+            }
+            const savedLb = localStorage.getItem("doodlejump-leaderboard");
+            let localLb: LeaderboardEntry[] = [];
+            if (savedLb) { try { localLb = JSON.parse(savedLb); } catch { /* ignore */ } }
+            localLb.push(entry);
+            localLb.sort((a, b) => b.score - a.score);
+            localLb = localLb.slice(0, 10);
+            localStorage.setItem("doodlejump-leaderboard", JSON.stringify(localLb));
+            setLeaderboard(localLb);
+          });
       }
       // Add collected coins to total
       setTotalCoins((prev) => {
@@ -89,6 +116,24 @@ export default function DoodleJump() {
     if (savedLb) {
       try { setLeaderboard(JSON.parse(savedLb)); } catch { /* ignore */ }
     }
+
+    // Fetch from server for cross-device sync
+    fetch("/api/scores")
+      .then((res) => res.json())
+      .then((data: { highScore: number; leaderboard: LeaderboardEntry[] }) => {
+        if (data.highScore > highScoreRef.current) {
+          setHighScore(data.highScore);
+          highScoreRef.current = data.highScore;
+          setLoopHighScore(data.highScore);
+          localStorage.setItem("doodlejump-highscore", data.highScore.toString());
+        }
+        if (data.leaderboard && data.leaderboard.length > 0) {
+          setLeaderboard(data.leaderboard);
+          localStorage.setItem("doodlejump-leaderboard", JSON.stringify(data.leaderboard));
+        }
+      })
+      .catch(() => { /* offline — use local data */ });
+
     const savedChar = localStorage.getItem("doodlejump-character");
     if (savedChar) {
       const idx = parseInt(savedChar, 10);

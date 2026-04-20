@@ -1,5 +1,5 @@
-import type { Player, Platform, Particle, CharacterDef, Coin, Monster } from "./types";
-import { CANVAS_WIDTH, CANVAS_HEIGHT, PLATFORM_WIDTH, PLATFORM_HEIGHT, ROCKET_DURATION, COIN_RADIUS } from "./constants";
+import type { Player, Platform, Particle, CharacterDef, Coin, Monster, Projectile, BlackHole, Boss } from "./types";
+import { CANVAS_WIDTH, CANVAS_HEIGHT, PLATFORM_WIDTH, PLATFORM_HEIGHT, ROCKET_DURATION, COIN_RADIUS, VANISHING_TIMER } from "./constants";
 
 export function drawBackground(ctx: CanvasRenderingContext2D) {
   const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
@@ -259,6 +259,13 @@ export function drawPlatform(ctx: CanvasRenderingContext2D, platform: Platform, 
         ctx.fillStyle = "#2196F3";
         ctx.strokeStyle = "#1976D2";
         break;
+      case "vanishing": {
+        const alpha = platform.vanishTimer !== undefined ? Math.max(0.15, platform.vanishTimer / VANISHING_TIMER) : 1;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = "#AB47BC";
+        ctx.strokeStyle = "#7B1FA2";
+        break;
+      }
     }
 
     const radius = 5;
@@ -371,7 +378,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: Particle
   ctx.globalAlpha = 1;
 }
 
-export function drawHUD(ctx: CanvasRenderingContext2D, score: number, rocketTimer: number, combo: number, coinCount: number, shieldActive: boolean, magnetActive: boolean) {
+export function drawHUD(ctx: CanvasRenderingContext2D, score: number, rocketTimer: number, combo: number, coinCount: number, shieldActive: boolean, magnetActive: boolean, boss?: Boss | null) {
   ctx.fillStyle = "rgba(0,0,0,0.7)";
   ctx.font = "bold 20px 'Segoe UI', sans-serif";
   ctx.textAlign = "left";
@@ -391,6 +398,14 @@ export function drawHUD(ctx: CanvasRenderingContext2D, score: number, rocketTime
     ctx.textAlign = "left";
     ctx.font = "18px sans-serif";
     ctx.fillText(indicators.join(" "), 10, 55);
+  }
+
+  // Boss warning
+  if (boss && boss.active && !boss.defeated) {
+    ctx.textAlign = "center";
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#FF1744";
+    ctx.fillText("⚠️ BOSS FIGHT ⚠️", CANVAS_WIDTH / 2, CANVAS_HEIGHT - 15);
   }
 
   // Combo display
@@ -514,6 +529,208 @@ export function drawMonsters(ctx: CanvasRenderingContext2D, monsters: Monster[],
     ctx.arc(ecx, ecy + 10, 5, 0, Math.PI);
     ctx.fill();
 
+    // Shooter indicator
+    if (m.shootTimer !== undefined) {
+      ctx.fillStyle = "#FF1744";
+      ctx.beginPath();
+      ctx.arc(drawX + m.width / 2, drawY + m.height + 4, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFEB3B";
+      ctx.font = "bold 8px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("!", drawX + m.width / 2, drawY - 8);
+    }
+
     ctx.restore();
   }
+}
+
+export function drawProjectiles(ctx: CanvasRenderingContext2D, projectiles: Projectile[], camY: number, frameCount: number) {
+  for (const p of projectiles) {
+    const drawY = p.y - camY;
+    if (drawY > CANVAS_HEIGHT + 20 || drawY < -20) continue;
+
+    ctx.save();
+    // Glow
+    const pulse = 1 + Math.sin(frameCount * 0.2) * 0.3;
+    ctx.fillStyle = "rgba(255, 23, 68, 0.3)";
+    ctx.beginPath();
+    ctx.arc(p.x, drawY, p.radius * 2 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core
+    ctx.fillStyle = "#FF1744";
+    ctx.beginPath();
+    ctx.arc(p.x, drawY, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hot center
+    ctx.fillStyle = "#FFEB3B";
+    ctx.beginPath();
+    ctx.arc(p.x, drawY, p.radius * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+export function drawBlackHoles(ctx: CanvasRenderingContext2D, blackHoles: BlackHole[], camY: number, frameCount: number) {
+  for (const bh of blackHoles) {
+    const drawY = bh.y - camY;
+    if (drawY > CANVAS_HEIGHT + 60 || drawY < -60) continue;
+
+    ctx.save();
+    const pulse = 1 + Math.sin(frameCount * 0.05) * 0.15;
+
+    // Accretion disk / swirl
+    for (let ring = 3; ring >= 0; ring--) {
+      const r = bh.radius * (1.5 + ring * 0.4) * pulse;
+      const alpha = 0.15 - ring * 0.03;
+      ctx.strokeStyle = `rgba(124, 77, 255, ${alpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(bh.x, drawY, r, frameCount * 0.03 + ring, frameCount * 0.03 + ring + Math.PI * 1.5);
+      ctx.stroke();
+    }
+
+    // Outer glow
+    const gradient = ctx.createRadialGradient(bh.x, drawY, 0, bh.x, drawY, bh.radius * 2);
+    gradient.addColorStop(0, "rgba(0, 0, 0, 0.9)");
+    gradient.addColorStop(0.4, "rgba(49, 27, 146, 0.6)");
+    gradient.addColorStop(0.7, "rgba(124, 77, 255, 0.3)");
+    gradient.addColorStop(1, "rgba(124, 77, 255, 0)");
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(bh.x, drawY, bh.radius * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Core
+    ctx.fillStyle = "#000000";
+    ctx.beginPath();
+    ctx.arc(bh.x, drawY, bh.radius * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Event horizon ring
+    ctx.strokeStyle = "#D500F9";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(bh.x, drawY, bh.radius * 0.65, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Warning particles (rotating dots)
+    for (let i = 0; i < 4; i++) {
+      const angle = frameCount * 0.08 + (i * Math.PI * 2) / 4;
+      const orbitR = bh.radius * 1.2;
+      const px = bh.x + Math.cos(angle) * orbitR;
+      const py = drawY + Math.sin(angle) * orbitR * 0.6; // squished orbit
+      ctx.fillStyle = "#E040FB";
+      ctx.beginPath();
+      ctx.arc(px, py, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+}
+
+export function drawBoss(ctx: CanvasRenderingContext2D, boss: Boss, camY: number, frameCount: number) {
+  const drawX = boss.x;
+  const drawY = boss.y - camY;
+  if (drawY > CANVAS_HEIGHT + 80 || drawY < -80) return;
+
+  ctx.save();
+
+  // Boss phases: colors change
+  const phaseColors = [
+    { body: "#D32F2F", accent: "#B71C1C", eye: "#FFEB3B" },
+    { body: "#E65100", accent: "#BF360C", eye: "#76FF03" },
+    { body: "#4A148C", accent: "#311B92", eye: "#FF1744" },
+  ];
+  const colors = phaseColors[boss.phase] || phaseColors[0];
+
+  // Hit flash
+  const isFlashing = boss.hitCooldown > 20;
+
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.beginPath();
+  ctx.ellipse(drawX + boss.width / 2, drawY + boss.height + 5, boss.width / 2, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body - pulsing
+  const bodyPulse = 1 + Math.sin(frameCount * 0.1) * 0.03;
+  ctx.fillStyle = isFlashing ? "#FFFFFF" : colors.body;
+  ctx.beginPath();
+  ctx.ellipse(drawX + boss.width / 2, drawY + boss.height / 2, (boss.width / 2) * bodyPulse, (boss.height / 2) * bodyPulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Armor plates
+  ctx.fillStyle = colors.accent;
+  ctx.beginPath();
+  ctx.ellipse(drawX + boss.width / 2, drawY + boss.height / 2 + 5, boss.width / 3, boss.height / 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crown spikes
+  const spikeCount = 8 + boss.phase * 2;
+  for (let i = 0; i < spikeCount; i++) {
+    const angle = (i / spikeCount) * Math.PI * 2 + frameCount * 0.02;
+    const sx = drawX + boss.width / 2 + Math.cos(angle) * (boss.width / 2 + 8);
+    const sy = drawY + boss.height / 2 + Math.sin(angle) * (boss.height / 2 + 8);
+    ctx.fillStyle = isFlashing ? "#FFEB3B" : colors.accent;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Eyes (menacing)
+  const ecx = drawX + boss.width / 2;
+  const ecy = drawY + boss.height / 2 - 5;
+  ctx.fillStyle = "white";
+  ctx.beginPath(); ctx.ellipse(ecx - 12, ecy, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(ecx + 12, ecy, 9, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = colors.eye;
+  ctx.beginPath(); ctx.arc(ecx - 12, ecy, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(ecx + 12, ecy, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "black";
+  ctx.beginPath(); ctx.arc(ecx - 12, ecy, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(ecx + 12, ecy, 2, 0, Math.PI * 2); ctx.fill();
+
+  // Angry eyebrows
+  ctx.strokeStyle = colors.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(ecx - 20, ecy - 12); ctx.lineTo(ecx - 5, ecy - 8); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ecx + 20, ecy - 12); ctx.lineTo(ecx + 5, ecy - 8); ctx.stroke();
+
+  // Mouth
+  ctx.fillStyle = "#000";
+  ctx.beginPath();
+  ctx.arc(ecx, ecy + 16, 8, 0, Math.PI);
+  ctx.fill();
+  // Teeth
+  ctx.fillStyle = "white";
+  for (let t = -6; t <= 6; t += 4) {
+    ctx.fillRect(ecx + t - 1, ecy + 16, 3, 4);
+  }
+
+  // HP bar
+  const barW = boss.width + 20;
+  const barH = 6;
+  const barX = drawX + boss.width / 2 - barW / 2;
+  const barY = drawY - 15;
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(barX, barY, barW, barH);
+  const hpFrac = boss.hp / boss.maxHp;
+  ctx.fillStyle = hpFrac > 0.5 ? "#4CAF50" : hpFrac > 0.25 ? "#FF9800" : "#F44336";
+  ctx.fillRect(barX, barY, barW * hpFrac, barH);
+  ctx.strokeStyle = "rgba(255,255,255,0.5)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX, barY, barW, barH);
+
+  // Boss label
+  ctx.fillStyle = "white";
+  ctx.font = "bold 10px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  const bossNames = ["BOSS", "MEGA BOSS", "ULTRA BOSS"];
+  ctx.fillText(bossNames[boss.phase] || "BOSS", ecx, barY - 4);
+
+  ctx.restore();
 }

@@ -1,5 +1,5 @@
 // --- Types ---
-export type PlatformType = "normal" | "broken" | "moving";
+export type PlatformType = "normal" | "broken" | "moving" | "vanishing";
 
 export interface Platform {
   x: number;
@@ -11,6 +11,7 @@ export interface Platform {
   dx?: number;
   hasSpring: boolean;
   hasRocket: boolean;
+  vanishTimer?: number;
 }
 
 export interface Player {
@@ -66,6 +67,38 @@ export interface Monster {
   height: number;
   dx: number;
   dead: boolean;
+  shootTimer?: number;
+}
+
+export interface Projectile {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  radius: number;
+}
+
+export interface BlackHole {
+  x: number;
+  y: number;
+  radius: number;
+  pullStrength: number;
+  lifetime: number;
+}
+
+export interface Boss {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  hp: number;
+  maxHp: number;
+  dx: number;
+  phase: number;
+  hitCooldown: number;
+  shootTimer: number;
+  active: boolean;
+  defeated: boolean;
 }
 
 export interface ShopItem {

@@ -44,3 +44,33 @@ export const SHOP_ITEMS: ShopItem[] = [
 
 export const MAGNET_RANGE = 100;
 export const HEAD_START_SCORE = 1000;
+
+// Vanishing platforms
+export const VANISHING_PLATFORM_CHANCE = 0.12;
+export const VANISHING_TIMER = 90; // frames before it disappears after touch
+
+// Black holes
+export const BLACK_HOLE_SCORE_THRESHOLD = 3000;
+export const BLACK_HOLE_SPAWN_CHANCE = 0.03;
+export const BLACK_HOLE_RADIUS = 25;
+export const BLACK_HOLE_PULL = 1.2;
+export const BLACK_HOLE_LIFETIME = 600;
+
+// Boss fights
+export const BOSS_THRESHOLDS = [5000, 15000, 30000];
+export const BOSS_WIDTH = 80;
+export const BOSS_HEIGHT = 60;
+export const BOSS_HP = [5, 8, 12];
+export const BOSS_SPEED = 2.5;
+export const BOSS_SHOOT_INTERVAL = 60;
+export const BOSS_KILL_BONUS = 1000;
+
+// Monster projectiles
+export const MONSTER_SHOOT_CHANCE = 0.4; // chance that a monster is a shooter
+export const MONSTER_SHOOT_INTERVAL = 120;
+export const PROJECTILE_SPEED = 3;
+export const PROJECTILE_RADIUS = 5;
+
+// Screen shake
+export const SHAKE_DURATION = 15;
+export const SHAKE_INTENSITY = 6;
